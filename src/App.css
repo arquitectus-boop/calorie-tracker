@@ -12,6 +12,7 @@
   flex: 1;
   width: 100%;
   max-width: 520px;
+  min-width: 0;
   margin: 0 auto;
   padding: 16px 16px calc(var(--nav-h) + 24px);
 }
@@ -153,6 +154,9 @@
 
 .burned-input {
   flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   min-height: var(--tap);
   border-radius: 12px;
   border: 1px solid rgba(168, 230, 195, 0.25);
@@ -277,6 +281,8 @@
   border-radius: var(--radius);
   overflow: hidden;
   min-height: var(--tap);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .entry-thumb-btn {
@@ -324,6 +330,7 @@
   background: transparent;
   text-align: left;
   min-height: var(--tap);
+  min-width: 0;
 }
 
 .entry-main:active {
@@ -540,9 +547,15 @@
   margin-top: 2px;
 }
 
-.entry-form {
+.entry-form,
+.add-view {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.entry-form {
   gap: 14px;
 }
 
@@ -550,6 +563,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field > span {
@@ -560,12 +575,23 @@
 
 .field input,
 .import-textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: var(--tap);
   padding: 12px 14px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   outline: none;
+}
+
+/* iOS Safari date inputs keep a large intrinsic width unless appearance is reset. */
+.field input[type='date'] {
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
 }
 
 .field input:focus,
@@ -576,8 +602,10 @@
 
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-actions {
@@ -735,6 +763,8 @@
 
 .settings-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: var(--tap);
   border-radius: 12px;
   border: 1px solid rgba(168, 230, 195, 0.25);
@@ -1016,6 +1046,8 @@
   display: flex;
   flex-direction: column;
   gap: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .food-search-field {
@@ -1024,6 +1056,8 @@
 
 .food-search-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: var(--tap);
   padding: 12px 14px;
   border-radius: 12px;
@@ -1139,6 +1173,8 @@ button.food-list-thumb-btn:active {
   border: 1px solid rgba(120, 210, 150, 0.45);
   background: var(--bg-card);
   scroll-margin: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .food-editor-title {
@@ -1150,8 +1186,10 @@ button.food-list-thumb-btn:active {
 
 .food-editor-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .food-editor-fields .field:first-child {
@@ -1160,6 +1198,7 @@ button.food-list-thumb-btn:active {
 
 .food-editor-fields input {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   font-size: 1rem;
 }
