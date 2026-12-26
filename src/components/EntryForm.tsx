@@ -2,7 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { todayISO } from '../lib/dates'
 import { loadAddToListPref, saveAddToListPref } from '../lib/foodCatalog'
 import { compressImageFile } from '../lib/photo'
-import { formatNumber, lineTotal, portionOf } from '../lib/portion'
+import {
+  formatNumber,
+  formatProtein,
+  lineTotal,
+  parseOptionalProtein,
+  portionOf,
+  proteinLineTotal,
+  roundProtein,
+} from '../lib/portion'
 import type { PhotoChange } from '../hooks/useEntries'
 import type { FoodEntry, PortionType } from '../types'
 import { FoodPhotoField } from './FoodPhotoField'
@@ -21,6 +29,7 @@ interface Props {
     name: string
     quantity: number
     portionType: PortionType
+    protein?: number
     photo: PhotoChange
     /** false = keep this registo out of the Lista */
     inList: boolean
@@ -58,6 +67,9 @@ export function EntryForm({
   const [kcal, setKcal] = useState(
     initial?.kcal !== undefined ? String(initial.kcal) : '',
   )
+  const [protein, setProtein] = useState(
+    initial?.protein !== undefined ? String(initial.protein) : '',
+  )
   const [name, setName] = useState(initial?.name ?? '')
   const [quantity, setQuantity] = useState(() =>
     initialQuantity(initial, portionOf(initial)),
@@ -74,6 +86,7 @@ export function EntryForm({
     setPortionType(pt)
     setDate(initial?.date ?? todayISO())
     setKcal(initial?.kcal !== undefined ? String(initial.kcal) : '')
+    setProtein(initial?.protein !== undefined ? String(initial.protein) : '')
     setName(initial?.name ?? '')
     setQuantity(initialQuantity(initial, pt))
     setPreviewUrl(initialPhotoUrl)
@@ -88,6 +101,14 @@ export function EntryForm({
   const preview =
     Number.isFinite(k) && k > 0 && Number.isFinite(q) && q > 0
       ? lineTotal(k, q, portionType)
+      : null
+  const proteinParsed = parseOptionalProtein(protein)
+  const proteinPreview =
+    proteinParsed !== undefined &&
+    proteinParsed !== null &&
+    Number.isFinite(q) &&
+    q > 0
+      ? roundProtein(proteinLineTotal(proteinParsed, q, portionType))
       : null
 
   const alreadyInList = Boolean(
@@ -143,6 +164,14 @@ export function EntryForm({
       setError(per100g ? 'Indica os gramas (número positivo).' : 'A quantidade deve ser positiva.')
       return
     }
+    if (proteinParsed === null) {
+      setError(
+        per100g
+          ? 'A proteína por 100 g deve ser um número igual ou superior a 0.'
+          : 'A proteína deve ser um número igual ou superior a 0.',
+      )
+      return
+    }
     if (!date) {
       setError('Indica a data.')
       return
@@ -157,6 +186,7 @@ export function EntryForm({
         name: name.trim(),
         quantity: q,
         portionType,
+        protein: proteinParsed ?? undefined,
         // Photos live in the Lista catalog: none to sync for a one-off registo.
         photo: inList ? photoChange : { action: 'keep' },
         inList,
@@ -181,18 +211,29 @@ export function EntryForm({
         onRemove={removePhoto}
       />
 
-      <label className="field">
-        <span>{per100g ? 'kcal por 100 g' : 'kcal'}</span>
-        <input
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={kcal}
-          onChange={(e) => setKcal(e.target.value)}
-          placeholder={per100g ? 'ex. 50' : 'ex. 126'}
-          autoFocus={!(prefilled && per100g)}
-          required
-        />
-      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{per100g ? 'kcal por 100 g' : 'kcal'}</span>
+          <input
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={kcal}
+            onChange={(e) => setKcal(e.target.value)}
+            placeholder={per100g ? 'ex. 50' : 'ex. 126'}
+            autoFocus={!(prefilled && per100g)}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>{per100g ? 'proteína / 100 g' : 'proteína (g)'}</span>
+          <input
+            inputMode="decimal"
+            value={protein}
+            onChange={(e) => setProtein(e.target.value)}
+            placeholder={per100g ? 'ex. 3,5' : 'ex. 12'}
+          />
+        </label>
+      </div>
 
       <label className="field">
         <span>Alimento</span>
@@ -260,6 +301,18 @@ export function EntryForm({
               : q !== 1
                 ? ` (${formatNumber(q)} × ${k} kcal)`
                 : ''}
+          </span>
+        )}
+        {proteinPreview !== null && proteinParsed !== undefined && proteinParsed !== null && (
+          <span className="line-preview-protein">
+            Proteína: <strong>{formatProtein(proteinPreview)}</strong>
+            <span className="line-preview-detail">
+              {per100g
+                ? ` (${formatNumber(proteinParsed)} g/100 g × ${formatNumber(q)} g)`
+                : q !== 1
+                  ? ` (${formatNumber(q)} × ${formatNumber(proteinParsed)} g)`
+                  : ''}
+            </span>
           </span>
         )}
       </p>

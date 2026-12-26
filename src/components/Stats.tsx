@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { DaySummary } from '../types'
 import { computePeriodStats, type PeriodStats } from '../lib/stats'
+import { formatNumber } from '../lib/portion'
 
 interface Props {
   days: DaySummary[]
@@ -48,6 +49,27 @@ function PeriodCard({ stats }: { stats: PeriodStats }) {
           <span className="stats-grams">≈ {stats.grams} g</span>
         </div>
       </div>
+      {stats.proteinDayCount > 0 ? (
+        <div className="stats-protein">
+          <div className="stats-card">
+            <span className="stats-label">Média proteína</span>
+            <span className="stats-value">{formatNumber(stats.avgProtein)}</span>
+            <span className="stats-unit">g / dia</span>
+          </div>
+          <div className="stats-card">
+            <span className="stats-label">Total proteína</span>
+            <span className="stats-value">{formatNumber(stats.totalProtein)}</span>
+            <span className="stats-unit">g</span>
+          </div>
+          <p className="stats-protein-note">
+            Com base em {stats.proteinDayCount}{' '}
+            {stats.proteinDayCount === 1 ? 'dia' : 'dias'} com proteína registada.
+            Dias antigos sem proteína não entram nesta média.
+          </p>
+        </div>
+      ) : (
+        <p className="stats-protein-empty">Sem proteína registada neste período.</p>
+      )}
     </div>
   )
 }

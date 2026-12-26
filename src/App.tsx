@@ -27,6 +27,7 @@ function App() {
     editFoodInList,
     removeFoodFromList,
     syncFoodPhoto,
+    syncFoodProtein,
     isInList,
     ensureListed,
     photoUrls,
@@ -42,6 +43,7 @@ function App() {
     name: string
     kcal: number
     portionType: PortionType
+    protein?: number
   } | null>(null)
   const [toast, setToast] = useState('')
 
@@ -52,6 +54,8 @@ function App() {
       days.find((d) => d.date === date) ?? {
         date,
         total: 0,
+        proteinTotal: 0,
+        hasProtein: false,
         watchBurned: 0,
         burned: 0,
         entries: [] as FoodEntry[],
@@ -108,7 +112,12 @@ function App() {
     showToast('Registo apagado')
   }
 
-  function goAdd(prefill?: { name: string; kcal: number; portionType: PortionType }) {
+  function goAdd(prefill?: {
+    name: string
+    kcal: number
+    portionType: PortionType
+    protein?: number
+  }) {
     setEditing(null)
     setQuickPrefill(prefill ?? null)
     setView('adicionar')
@@ -172,6 +181,7 @@ function App() {
                   name: quickPrefill?.name,
                   kcal: quickPrefill?.kcal,
                   portionType: quickPrefill?.portionType ?? 'unit',
+                  protein: quickPrefill?.protein,
                   quantity: 1,
                 }
               }
@@ -198,12 +208,19 @@ function App() {
                   // syncFoodPhoto also un-hides the key when it changes the catalog.
                   if (photo.action === 'keep') {
                     ensureListed(entryData.name, entryData.kcal, entryData.portionType)
+                    syncFoodProtein(
+                      entryData.name,
+                      entryData.kcal,
+                      entryData.portionType,
+                      entryData.protein,
+                    )
                   } else {
                     await syncFoodPhoto(
                       entryData.name,
                       entryData.kcal,
                       entryData.portionType,
                       photo,
+                      entryData.protein,
                     )
                   }
                 }

@@ -3,7 +3,14 @@ import type { FoodEntry } from '../types'
 import { foodKey } from '../lib/foodCatalog'
 import { FoodPhotoPlaceholder } from './FoodPhotoPlaceholder'
 import { PhotoLightbox } from './PhotoLightbox'
-import { entryLineTotal, entryPortionLabel, formatNumber, portionOf } from '../lib/portion'
+import {
+  entryLineTotal,
+  entryPortionLabel,
+  entryProteinTotal,
+  formatNumber,
+  formatProtein,
+  portionOf,
+} from '../lib/portion'
 
 interface Props {
   entries: FoodEntry[]
@@ -37,6 +44,7 @@ export function EntryList({ entries, photoByKey = {}, onEdit, onDelete }: Props)
         {entries.map((e) => {
           const line = entryLineTotal(e)
           const portion = entryPortionLabel(e)
+          const proteinLine = entryProteinTotal(e)
           const photoUrl = photoByKey[foodKey(e.name, e.kcal, portionOf(e))]
           return (
             <li key={e.id} className="entry-item">
@@ -63,6 +71,9 @@ export function EntryList({ entries, photoByKey = {}, onEdit, onDelete }: Props)
                 <span className="entry-kcal">
                   {formatNumber(line)}
                   <span className="entry-kcal-unit"> kcal</span>
+                  {proteinLine !== null && (
+                    <span className="entry-protein">{formatProtein(proteinLine)}</span>
+                  )}
                 </span>
                 <span className="entry-body">
                   <span className="entry-name">{e.name}</span>

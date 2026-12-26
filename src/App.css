@@ -348,6 +348,14 @@
   text-transform: none;
 }
 
+.entry-protein {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .entry-body {
   display: flex;
   flex-direction: column;
@@ -843,6 +851,32 @@
   color: #b8efcb;
 }
 
+.summary-protein {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid rgba(168, 230, 195, 0.18);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.summary-protein-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summary-protein-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
 .history-grams {
   display: block;
   font-size: 0.7rem;
@@ -956,6 +990,26 @@
 
 .stats-saldo.deficit .stats-grams {
   color: #b8efcb;
+}
+
+.stats-protein {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stats-protein-note,
+.stats-protein-empty {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.stats-protein-empty {
+  margin-top: 8px;
 }
 
 .food-list-view {
@@ -1096,8 +1150,12 @@ button.food-list-thumb-btn:active {
 
 .food-editor-fields {
   display: grid;
-  grid-template-columns: 1fr 110px;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.food-editor-fields .field:first-child {
+  grid-column: 1 / -1;
 }
 
 .food-editor-fields input {
@@ -1179,6 +1237,14 @@ button.food-list-thumb-btn:active {
   color: var(--text-muted);
 }
 
+.food-list-protein {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -1236,6 +1302,11 @@ button.food-list-thumb-btn:active {
 
 .line-preview-detail {
   font-size: 0.85rem;
+}
+
+.line-preview-protein {
+  display: block;
+  margin-top: 6px;
 }
 
 .food-editor-note {
@@ -1468,6 +1539,17 @@ button.food-list-thumb-btn:active {
 
 .history-week-value.deficit {
   color: #9be7b8;
+}
+
+.history-week-protein {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.history-week-protein strong {
+  color: var(--green-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 /* «Guardar na Lista de alimentos» toggle (Adicionar / Editar registo) */

@@ -2,6 +2,7 @@ import { addDays, format, parse, startOfISOWeek } from 'date-fns'
 import type { DaySummary } from '../types'
 import { formatDateLabel, formatDatePT, todayISO } from '../lib/dates'
 import { formatFatGrams } from '../lib/fatGrams'
+import { formatProtein } from '../lib/portion'
 import { Stats } from './Stats'
 
 interface Props {
@@ -47,6 +48,8 @@ interface WeekGroup {
   days: DaySummary[]
   total: number
   burned: number
+  proteinTotal: number
+  hasProtein: boolean
 }
 
 function groupByWeek(days: DaySummary[]): WeekGroup[] {
@@ -55,12 +58,16 @@ function groupByWeek(days: DaySummary[]): WeekGroup[] {
     const start = weekStartISO(d.date)
     let g = map.get(start)
     if (!g) {
-      g = { start, days: [], total: 0, burned: 0 }
+      g = { start, days: [], total: 0, burned: 0, proteinTotal: 0, hasProtein: false }
       map.set(start, g)
     }
     g.days.push(d)
     g.total += d.total
     g.burned += d.burned
+    if (d.hasProtein) {
+      g.hasProtein = true
+      g.proteinTotal += d.proteinTotal
+    }
   }
   const groups = [...map.values()].sort((a, b) => (a.start < b.start ? 1 : -1))
   for (const g of groups) g.days.sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -120,6 +127,11 @@ export function History({ days, onSelectDay }: Props) {
                       )}
                     </div>
                   </div>
+                  {w.hasProtein && (
+                    <p className="history-week-protein">
+                      Proteína da semana: <strong>{formatProtein(w.proteinTotal)}</strong>
+                    </p>
+                  )}
                 </div>
                 <ul className="history-list">
                   {w.days.map((d) => {
@@ -163,6 +175,14 @@ export function History({ days, onSelectDay }: Props) {
                                 <span className="history-grams">{formatFatGrams(diff)}</span>
                               )}
                             </span>
+                            {d.hasProtein && (
+                              <span className="history-metric">
+                                <span className="history-metric-label">Proteína</span>
+                                <span className="history-metric-value">
+                                  {formatProtein(d.proteinTotal)}
+                                </span>
+                              </span>
+                            )}
                           </div>
                         </button>
                       </li>

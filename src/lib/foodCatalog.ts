@@ -1,5 +1,5 @@
 import type { FoodEntry, PortionType } from '../types'
-import { isPortionType, portionOf } from './portion'
+import { hasProtein, isPortionType, portionOf, roundProtein } from './portion'
 
 /**
  * Lightweight food catalog for the Lista tab, stored in localStorage.
@@ -20,6 +20,11 @@ export interface CatalogFood {
   kcal: number
   /** Optional; missing means 'unit' (older catalogs) */
   portionType?: PortionType
+  /**
+   * Protein in grams per unit or per 100 g.
+   * Optional; missing on older catalog foods.
+   */
+  protein?: number
   /** IndexedDB photo id (JPEG data URL stored separately) */
   photoId?: string
   /** Older history keys (name|kcal) merged into this food, e.g. after an edit */
@@ -43,6 +48,8 @@ export interface FoodListItem {
   name: string
   kcal: number
   portionType: PortionType
+  /** Protein g per unit / per 100 g when known */
+  protein?: number
   count: number
   lastUsed: number
   catalogId?: string
@@ -83,12 +90,24 @@ function isCatalogFood(value: unknown): value is CatalogFood {
     Number.isFinite(value.kcal) &&
     value.kcal >= 0 &&
     (value.portionType === undefined || isPortionType(value.portionType)) &&
+    // Invalid protein is ignored later so a bad field never wipes the Lista.
     (value.photoId === undefined || typeof value.photoId === 'string') &&
     Array.isArray(value.aliases) &&
     value.aliases.every((a) => typeof a === 'string') &&
     typeof value.createdAt === 'number' &&
     typeof value.updatedAt === 'number'
   )
+}
+
+function normalizeCatalogFood(food: CatalogFood): CatalogFood {
+  if (food.protein === undefined) return food
+  if (!hasProtein(food.protein)) {
+    const rest = { ...food }
+    delete rest.protein
+    return rest
+  }
+  const rounded = roundProtein(food.protein)
+  return rounded === food.protein ? food : { ...food, protein: rounded }
 }
 
 /** Validate unknown data (localStorage or backup). Returns null when invalid. */
@@ -100,7 +119,7 @@ export function parseCatalog(value: unknown): FoodCatalog | null {
   for (const [k, v] of Object.entries(value.hidden)) {
     if (typeof v === 'number' && Number.isFinite(v)) hidden[k] = v
   }
-  return { version: 1, foods: value.foods, hidden }
+  return { version: 1, foods: value.foods.map(normalizeCatalogFood), hidden }
 }
 
 export function loadCatalog(): FoodCatalog {
@@ -125,9 +144,11 @@ interface HistoryAgg {
   name: string
   kcal: number
   portionType: PortionType
+  protein?: number
   count: number
   lastUsed: number
   nameTs: number
+  proteinTs: number
 }
 
 function aggregateHistory(entries: FoodEntry[]): Map<string, HistoryAgg> {
@@ -145,14 +166,20 @@ function aggregateHistory(entries: FoodEntry[]): Map<string, HistoryAgg> {
         cur.name = e.name.trim()
         cur.nameTs = e.createdAt
       }
+      if (hasProtein(e.protein) && e.createdAt >= cur.proteinTs) {
+        cur.protein = roundProtein(e.protein)
+        cur.proteinTs = e.createdAt
+      }
     } else {
       map.set(key, {
         name: e.name.trim(),
         kcal: e.kcal,
         portionType,
+        ...(hasProtein(e.protein) ? { protein: roundProtein(e.protein) } : {}),
         count: 1,
         lastUsed: e.createdAt,
         nameTs: e.createdAt,
+        proteinTs: hasProtein(e.protein) ? e.createdAt : 0,
       })
     }
   }
@@ -176,20 +203,28 @@ export function mergeFoods(
     if (keys.length === 0) continue
     let count = 0
     let lastUsed = food.updatedAt
+    let historyProtein: number | undefined
+    let historyProteinTs = 0
     for (const k of keys) {
       consumed.add(k)
       const h = history.get(k)
       if (h) {
         count += h.count
         lastUsed = Math.max(lastUsed, h.lastUsed)
+        if (h.protein !== undefined && h.proteinTs >= historyProteinTs) {
+          historyProtein = h.protein
+          historyProteinTs = h.proteinTs
+        }
       }
     }
+    const protein = hasProtein(food.protein) ? roundProtein(food.protein) : historyProtein
     result.push({
       key: own,
       keys,
       name: food.name,
       kcal: food.kcal,
       portionType: portionOf(food),
+      ...(protein !== undefined ? { protein } : {}),
       count,
       lastUsed,
       catalogId: food.id,
@@ -207,6 +242,7 @@ export function mergeFoods(
       name: h.name,
       kcal: h.kcal,
       portionType: h.portionType,
+      ...(h.protein !== undefined ? { protein: h.protein } : {}),
       count: h.count,
       lastUsed: h.lastUsed,
     })
@@ -227,6 +263,7 @@ export function addCatalogFood(
   kcal: number,
   portionType: PortionType = 'unit',
   photoId?: string,
+  protein?: number,
 ): FoodCatalog {
   const now = Date.now()
   const clean = name.trim()
@@ -236,6 +273,7 @@ export function addCatalogFood(
     name: clean,
     kcal: Math.round(kcal),
     portionType,
+    ...(hasProtein(protein) ? { protein: roundProtein(protein) } : {}),
     ...(photoId ? { photoId } : {}),
     aliases: [],
     createdAt: now,
@@ -257,6 +295,8 @@ export function editCatalogFood(
   portionType: PortionType = item.portionType,
   /** undefined = keep existing; null = clear; string = set */
   photoId?: string | null,
+  /** undefined = keep existing; null = clear; number = set */
+  protein?: number | null,
 ): FoodCatalog {
   const now = Date.now()
   const clean = name.trim()
@@ -282,11 +322,18 @@ export function editCatalogFood(
   const existing = catalog.foods.find((f) => f.id === item.catalogId)
   const resolvedPhotoId =
     photoId === undefined ? existing?.photoId : photoId === null ? undefined : photoId
+  const resolvedProtein =
+    protein === undefined
+      ? (hasProtein(existing?.protein) ? existing!.protein : item.protein)
+      : protein === null
+        ? undefined
+        : protein
   const food: CatalogFood = {
     id: existing?.id ?? crypto.randomUUID(),
     name: clean,
     kcal: rounded,
     portionType,
+    ...(hasProtein(resolvedProtein) ? { protein: roundProtein(resolvedProtein) } : {}),
     ...(resolvedPhotoId ? { photoId: resolvedPhotoId } : {}),
     aliases: [...absorbed],
     createdAt: existing?.createdAt ?? now,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AppSettings, DaySummary, FoodEntry, PortionType } from '../types'
-import { entryLineTotal, portionOf } from '../lib/portion'
+import { entryLineTotal, hasProtein, portionOf, roundProtein, sumProtein } from '../lib/portion'
 import {
   deleteEntry as deleteEntryStorage,
   loadBurnedMap,
@@ -155,6 +155,7 @@ export function useEntries() {
       name: string
       quantity: number
       portionType: PortionType
+      protein?: number
       inList?: boolean
     }) => {
       const now = Date.now()
@@ -165,6 +166,7 @@ export function useEntries() {
         name: partial.name.trim(),
         quantity: partial.quantity,
         portionType: partial.portionType,
+        ...(hasProtein(partial.protein) ? { protein: roundProtein(partial.protein) } : {}),
         // Only store the flag when the entry is kept out of the Lista.
         ...(partial.inList === false ? { inList: false } : {}),
         createdAt: now,
@@ -180,6 +182,8 @@ export function useEntries() {
   const updateEntry = useCallback(async (entry: FoodEntry) => {
     const updated: FoodEntry = { ...entry, updatedAt: Date.now(), name: entry.name.trim() }
     if (updated.inList !== false) delete updated.inList
+    if (hasProtein(updated.protein)) updated.protein = roundProtein(updated.protein)
+    else delete updated.protein
     await saveEntry(updated)
     setEntries((prev) =>
       prev.map((e) => (e.id === updated.id ? updated : e)).sort(sortEntries),
@@ -216,10 +220,13 @@ export function useEntries() {
     const result: DaySummary[] = []
     for (const [date, list] of map) {
       const total = list.reduce((s, e) => s + entryLineTotal(e), 0)
+      const { total: proteinTotal, hasProtein: dayHasProtein } = sumProtein(list)
       const watchBurned = burnedByDate[date] ?? 0
       result.push({
         date,
         total,
+        proteinTotal,
+        hasProtein: dayHasProtein,
         watchBurned,
         burned: effectiveBurned(watchBurned, settings),
         entries: list.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)),
@@ -234,6 +241,8 @@ export function useEntries() {
       days.find((d) => d.date === iso) ?? {
         date: iso,
         total: 0,
+        proteinTotal: 0,
+        hasProtein: false,
         watchBurned: burnedByDate[iso] ?? 0,
         burned: effectiveBurned(burnedByDate[iso] ?? 0, settings),
         entries: [] as FoodEntry[],
@@ -273,6 +282,7 @@ export function useEntries() {
       kcal: number,
       portionType: PortionType,
       photo: PhotoChange = { action: 'keep' },
+      protein?: number,
     ) => {
       let photoId: string | undefined
       let dataUrl: string | undefined
@@ -280,7 +290,7 @@ export function useEntries() {
         dataUrl = photo.dataUrl
         photoId = await putPhoto(dataUrl)
       }
-      const next = addCatalogFood(catalog, name, kcal, portionType, photoId)
+      const next = addCatalogFood(catalog, name, kcal, portionType, photoId, protein)
       commitCatalog(next)
       if (photoId && dataUrl) {
         setPhotoUrls((prev) => ({ ...prev, [photoId!]: dataUrl! }))
@@ -297,6 +307,7 @@ export function useEntries() {
       portionType: PortionType,
       applyToHistory: boolean,
       photo: PhotoChange = { action: 'keep' },
+      protein?: number | null,
     ) => {
       let photoArg: string | null | undefined = undefined
       if (photo.action === 'remove') {
@@ -314,7 +325,7 @@ export function useEntries() {
         })
       }
 
-      const next = editCatalogFood(catalog, item, name, kcal, portionType, photoArg)
+      const next = editCatalogFood(catalog, item, name, kcal, portionType, photoArg, protein)
       commitCatalog(next)
 
       if (photo.action === 'remove' && item.photoId) {
@@ -336,7 +347,17 @@ export function useEntries() {
             portionOf(e) === portionType &&
             keys.has(foodKey(e.name, e.kcal, portionOf(e))),
         )
-        .map((e) => ({ ...e, name: name.trim(), kcal: Math.round(kcal), updatedAt: now }))
+        .map((e) => {
+          const updated: FoodEntry = {
+            ...e,
+            name: name.trim(),
+            kcal: Math.round(kcal),
+            updatedAt: now,
+          }
+          if (protein === null) delete updated.protein
+          else if (hasProtein(protein)) updated.protein = roundProtein(protein)
+          return updated
+        })
       if (changed.length === 0) return 0
       await saveEntriesBulk(changed)
       setEntries((prev) => {
@@ -375,6 +396,7 @@ export function useEntries() {
       kcal: number,
       portionType: PortionType,
       photo: PhotoChange,
+      protein?: number,
     ) => {
       if (photo.action === 'keep') return
 
@@ -388,8 +410,16 @@ export function useEntries() {
           await deletePhoto(item.photoId)
         }
         const next = item
-          ? editCatalogFood(catalog, item, clean, kcal, portionType, newId)
-          : addCatalogFood(catalog, clean, kcal, portionType, newId)
+          ? editCatalogFood(
+              catalog,
+              item,
+              clean,
+              kcal,
+              portionType,
+              newId,
+              hasProtein(protein) ? protein : undefined,
+            )
+          : addCatalogFood(catalog, clean, kcal, portionType, newId, protein)
         commitCatalog(next)
         setPhotoUrls((prev) => {
           const map = { ...prev }
@@ -409,6 +439,34 @@ export function useEntries() {
         delete map[item.photoId!]
         return map
       })
+    },
+    [catalog, commitCatalog, entries],
+  )
+
+  /**
+   * After logging a Lista food, keep catalog protein in sync when a value
+   * was entered, and un-hide the key if needed.
+   */
+  const syncFoodProtein = useCallback(
+    (name: string, kcal: number, portionType: PortionType, protein?: number) => {
+      const clean = name.trim()
+      const key = foodKey(clean, kcal, portionType)
+      let next = unhideFoodKey(catalog, key)
+      if (hasProtein(protein)) {
+        const item = mergeFoods(entries, next).find((f) => f.key === key)
+        if (item?.catalogId) {
+          next = editCatalogFood(
+            next,
+            item,
+            item.name,
+            item.kcal,
+            item.portionType,
+            undefined,
+            protein,
+          )
+        }
+      }
+      if (next !== catalog) commitCatalog(next)
     },
     [catalog, commitCatalog, entries],
   )
@@ -433,6 +491,7 @@ export function useEntries() {
     editFoodInList,
     removeFoodFromList,
     syncFoodPhoto,
+    syncFoodProtein,
     isInList,
     ensureListed,
     photoUrls,
