@@ -11,6 +11,12 @@ export interface PeriodStats {
   /** Sum of (total − burned) over counted days */
   saldo: number
   grams: number
+  /** Days in the period with at least one protein value recorded */
+  proteinDayCount: number
+  /** Average daily protein (g) over proteinDayCount; 0 when none */
+  avgProtein: number
+  /** Sum of recorded protein (g) over the period */
+  totalProtein: number
 }
 
 function dayHasData(d: DaySummary): boolean {
@@ -32,11 +38,18 @@ function computeForDays(days: DaySummary[], label: string): PeriodStats {
       avgBurned: 0,
       saldo: 0,
       grams: 0,
+      proteinDayCount: 0,
+      avgProtein: 0,
+      totalProtein: 0,
     }
   }
   const sumIngested = counted.reduce((s, d) => s + d.total, 0)
   const sumBurned = counted.reduce((s, d) => s + d.burned, 0)
   const saldo = counted.reduce((s, d) => s + (d.total - d.burned), 0)
+  // Only days with recorded protein — old days without protein must not drag the average down.
+  const proteinDays = counted.filter((d) => d.hasProtein)
+  const proteinDayCount = proteinDays.length
+  const totalProtein = proteinDays.reduce((s, d) => s + d.proteinTotal, 0)
   return {
     label,
     dayCount,
@@ -44,6 +57,9 @@ function computeForDays(days: DaySummary[], label: string): PeriodStats {
     avgBurned: Math.round(sumBurned / dayCount),
     saldo: Math.round(saldo),
     grams: kcalToFatGrams(saldo),
+    proteinDayCount,
+    avgProtein: proteinDayCount === 0 ? 0 : Math.round((totalProtein / proteinDayCount) * 10) / 10,
+    totalProtein: Math.round(totalProtein * 10) / 10,
   }
 }
 

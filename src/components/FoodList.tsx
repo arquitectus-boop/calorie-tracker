@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { foodKey, type FoodListItem } from '../lib/foodCatalog'
 import { compressImageFile } from '../lib/photo'
-import { kcalUnitLabel } from '../lib/portion'
+import { formatNumber, hasProtein, kcalUnitLabel, parseOptionalProtein } from '../lib/portion'
 import type { PhotoChange } from '../hooks/useEntries'
 import type { PortionType } from '../types'
 import { FoodPhotoField } from './FoodPhotoField'
@@ -57,6 +57,7 @@ interface EditorProps {
   title: string
   initialName?: string
   initialKcal?: number
+  initialProtein?: number
   initialPortion?: PortionType
   /** Existing photo preview URL (from IndexedDB cache) */
   initialPhotoUrl?: string
@@ -69,6 +70,7 @@ interface EditorProps {
     portionType: PortionType,
     applyToHistory: boolean,
     photo: PhotoChange,
+    protein?: number,
   ) => Promise<void> | void
   onCancel: () => void
 }
@@ -77,6 +79,7 @@ function FoodEditor({
   title,
   initialName = '',
   initialKcal,
+  initialProtein,
   initialPortion = 'unit',
   initialPhotoUrl,
   historyCount = 0,
@@ -87,6 +90,9 @@ function FoodEditor({
 }: EditorProps) {
   const [name, setName] = useState(initialName)
   const [kcal, setKcal] = useState(initialKcal !== undefined ? String(initialKcal) : '')
+  const [protein, setProtein] = useState(
+    initialProtein !== undefined ? String(initialProtein) : '',
+  )
   const [portionType, setPortionType] = useState<PortionType>(initialPortion)
   const [applyToHistory, setApplyToHistory] = useState(false)
   const portionChanged = portionType !== initialPortion
@@ -129,11 +135,22 @@ function FoodEditor({
     const k = parseInt(kcal, 10)
     if (!clean) return setError('Indica o nome do alimento.')
     if (!Number.isFinite(k) || k <= 0) return setError('Indica as calorias (número positivo).')
+    const proteinParsed = parseOptionalProtein(protein)
+    if (proteinParsed === null) {
+      return setError('A proteína deve ser um número igual ou superior a 0.')
+    }
     const problem = validate(clean, k, portionType)
     if (problem) return setError(problem)
     setBusy(true)
     try {
-      await onSubmit(clean, k, portionType, applyToHistory && !portionChanged, photoChange)
+      await onSubmit(
+        clean,
+        k,
+        portionType,
+        applyToHistory && !portionChanged,
+        photoChange,
+        proteinParsed,
+      )
     } finally {
       setBusy(false)
     }
@@ -174,6 +191,15 @@ function FoodEditor({
             placeholder={portionType === 'per100g' ? 'ex. 50' : 'ex. 79'}
           />
         </label>
+        <label className="field">
+          <span>{portionType === 'per100g' ? 'prot./100 g' : 'proteína (g)'}</span>
+          <input
+            inputMode="decimal"
+            value={protein}
+            onChange={(e) => setProtein(e.target.value)}
+            placeholder={portionType === 'per100g' ? 'ex. 3,5' : 'ex. 12'}
+          />
+        </label>
       </div>
       {historyCount > 0 && portionChanged && (
         <p className="food-editor-note">
@@ -211,12 +237,18 @@ function FoodEditor({
 interface Props {
   foods: FoodListItem[]
   photoUrls: Record<string, string>
-  onPick: (food: { name: string; kcal: number; portionType: PortionType }) => void
+  onPick: (food: {
+    name: string
+    kcal: number
+    portionType: PortionType
+    protein?: number
+  }) => void
   onAdd: (
     name: string,
     kcal: number,
     portionType: PortionType,
     photo: PhotoChange,
+    protein?: number,
   ) => Promise<void> | void
   onEdit: (
     item: FoodListItem,
@@ -225,6 +257,7 @@ interface Props {
     portionType: PortionType,
     applyToHistory: boolean,
     photo: PhotoChange,
+    protein?: number | null,
   ) => Promise<number>
   onRemove: (item: FoodListItem) => void | Promise<void>
   onToast: (msg: string) => void
@@ -298,8 +331,8 @@ export function FoodList({
             findDuplicate(n, k, pt) ? 'Esse alimento já está na Lista.' : null
           }
           onCancel={() => setAdding(false)}
-          onSubmit={async (n, k, pt, _apply, photo) => {
-            await onAdd(n, k, pt, photo)
+          onSubmit={async (n, k, pt, _apply, photo, protein) => {
+            await onAdd(n, k, pt, photo, protein)
             setAdding(false)
             onToast('Adicionado à Lista')
           }}
@@ -363,15 +396,24 @@ export function FoodList({
                   title="Editar alimento"
                   initialName={f.name}
                   initialKcal={f.kcal}
+                  initialProtein={f.protein}
                   initialPortion={f.portionType}
                   initialPhotoUrl={f.photoId ? photoUrls[f.photoId] : undefined}
                   historyCount={f.count}
                   submitLabel="Guardar"
                   validate={() => null}
                   onCancel={() => setEditingKey(null)}
-                  onSubmit={async (n, k, pt, apply, photo) => {
+                  onSubmit={async (n, k, pt, apply, photo, protein) => {
                     const merged = findDuplicate(n, k, pt, f)
-                    const changed = await onEdit(f, n, k, pt, apply, photo)
+                    const changed = await onEdit(
+                      f,
+                      n,
+                      k,
+                      pt,
+                      apply,
+                      photo,
+                      protein === undefined ? null : protein,
+                    )
                     setEditingKey(null)
                     onToast(
                       changed > 0
@@ -406,9 +448,16 @@ export function FoodList({
                   type="button"
                   className="food-list-item"
                   onClick={() =>
-                    onPick({ name: f.name, kcal: f.kcal, portionType: f.portionType })
+                    onPick({
+                      name: f.name,
+                      kcal: f.kcal,
+                      portionType: f.portionType,
+                      protein: f.protein,
+                    })
                   }
-                  aria-label={`Adicionar ${f.name}, ${f.kcal} ${kcalUnitLabel(f.portionType)}`}
+                  aria-label={`Adicionar ${f.name}, ${f.kcal} ${kcalUnitLabel(f.portionType)}${
+                    hasProtein(f.protein) ? `, ${formatNumber(f.protein)} g proteína` : ''
+                  }`}
                 >
                   <span className="food-list-left">
                     <span className="food-list-name">{f.name}</span>
@@ -417,6 +466,9 @@ export function FoodList({
                   <span className="food-list-kcal">
                     {f.kcal}
                     <span className="food-list-kcal-unit"> {kcalUnitLabel(f.portionType)}</span>
+                    {hasProtein(f.protein) && (
+                      <span className="food-list-protein">{formatNumber(f.protein)} g</span>
+                    )}
                   </span>
                 </button>
                 <button

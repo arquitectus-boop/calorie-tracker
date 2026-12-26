@@ -4,6 +4,7 @@ import { formatDayTitle, formatDatePT } from '../lib/dates'
 import { entryLineTotal } from '../hooks/useEntries'
 import { EntryList } from './EntryList'
 import { formatFatGrams } from '../lib/fatGrams'
+import { formatProtein } from '../lib/portion'
 
 type SortMode = 'oldest' | 'kcal'
 
@@ -94,6 +95,12 @@ export function DayView({ day, photoByKey, onEdit, onDelete, onAdd, onSaveBurned
               </span>
             )}
           </div>
+        </div>
+        <div className="summary-protein" aria-label="Proteína do dia">
+          <span className="summary-protein-label">Proteína</span>
+          <span className="summary-protein-value">
+            {day.hasProtein ? formatProtein(day.proteinTotal) : '—'}
+          </span>
         </div>
       </section>
 

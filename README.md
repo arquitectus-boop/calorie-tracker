@@ -48,16 +48,17 @@ A app abre sem barra do Safari, com ícone próprio e tema verde escuro.
 
 ## Funcionalidades
 
-- Adicionar registo: kcal, alimento, quantidade (predefinida 1), data (hoje por omissão)
-- Dois modos de porção: **Unidade** (kcal × quantidade) ou **Por 100 g** (kcal/100 g × gramas ÷ 100), com pré-visualização do total. Registos antigos sem `portionType` contam como unidade
-- Vista do dia com total automático
-- Histórico de dias anteriores com totais
+- Adicionar registo: kcal, proteína opcional (g), alimento, quantidade (predefinida 1), data (hoje por omissão)
+- Dois modos de porção: **Unidade** (kcal × quantidade; proteína × quantidade) ou **Por 100 g** (kcal/100 g × gramas ÷ 100; proteína/100 g × gramas ÷ 100), com pré-visualização do total. Registos antigos sem `portionType` contam como unidade; sem proteína continuam válidos
+- Vista do dia com total automático de kcal e proteína
+- Histórico de dias anteriores com totais (incluindo proteína da semana e de cada dia, quando registada)
+- Estatísticas: média e total de proteína só com base nos dias em que a proteína foi registada
 - Editar e apagar registos
 - Foto opcional ao adicionar/editar registo (câmara/galeria); sincroniza com a Lista
 - Offline: dados em IndexedDB (com cópia em `localStorage`)
 - Importar texto no estilo Google Keep (cabeçalhos de data + linhas de calorias)
-- Cópia de segurança: exportar/importar registos, calorias gastas, definições e a Lista de alimentos em JSON
-- Lista de alimentos: pesquisar, ordenar (frequência, A→Z, kcal), adicionar manualmente, editar e remover; foto opcional (câmara/galeria, redimensionada para máx. 512px JPEG ~0.7, IndexedDB) — a mesma UI de foto está no ecrã Adicionar e sincroniza com o catálogo. A Lista junta o histórico com um catálogo local (`localStorage`, chave `calorie-tracker-foods-v1`); remover ou editar na Lista não altera os registos dos dias (a menos que escolhas "Aplicar também aos registos anteriores" ao editar)
+- Cópia de segurança: exportar/importar registos (incluindo proteína), calorias gastas, definições e a Lista de alimentos em JSON. Cópias antigas sem proteína importam na mesma
+- Lista de alimentos: pesquisar, ordenar (frequência, A→Z, kcal), adicionar manualmente (com proteína opcional), editar e remover; ao escolher um alimento, kcal e proteína são pré-preenchidas; foto opcional (câmara/galeria, redimensionada para máx. 512px JPEG ~0.7, IndexedDB) — a mesma UI de foto está no ecrã Adicionar e sincroniza com o catálogo. A Lista junta o histórico com um catálogo local (`localStorage`, chave `calorie-tracker-foods-v1`); remover ou editar na Lista não altera os registos dos dias (a menos que escolhas "Aplicar também aos registos anteriores" ao editar)
 - Miniaturas nos registos do dia (Hoje e Histórico): foto da Lista quando existe, senão o mesmo ícone 🍽 da Lista; tocar numa foto real abre em ecrã inteiro. No Adicionar, o campo de foto usa o mesmo placeholder 🍽 quando ainda não há imagem
 
 ### Formato Keep suportado

@@ -1,7 +1,7 @@
 import type { AppSettings, FoodEntry } from '../types'
 import { loadSettings, saveSettings } from './settings'
 import { isThemeId } from './theme'
-import { isPortionType } from './portion'
+import { hasProtein, isPortionType, roundProtein } from './portion'
 import {
   loadBurnedMap,
   loadEntries,
@@ -55,11 +55,24 @@ function isFoodEntry(value: unknown): value is FoodEntry {
     value.quantity > 0 &&
     // Optional: older backups have no portionType (→ 'unit')
     (value.portionType === undefined || isPortionType(value.portionType)) &&
+    // Optional: older backups have no protein (→ not recorded)
+    (value.protein === undefined || hasProtein(value.protein)) &&
     // Optional: older backups have no inList flag (→ shown in the Lista)
     (value.inList === undefined || typeof value.inList === 'boolean') &&
     isFiniteNumber(value.createdAt) &&
     isFiniteNumber(value.updatedAt)
   )
+}
+
+function normalizeEntry(entry: FoodEntry): FoodEntry {
+  if (entry.protein === undefined) return entry
+  if (!hasProtein(entry.protein)) {
+    const rest = { ...entry }
+    delete rest.protein
+    return rest
+  }
+  const rounded = roundProtein(entry.protein)
+  return rounded === entry.protein ? entry : { ...entry, protein: rounded }
 }
 
 function isSettings(value: unknown): value is AppSettings {
@@ -109,7 +122,7 @@ export function parseBackup(value: unknown): CalorieBackup {
   return {
     version: 1,
     exportedAt: value.exportedAt,
-    entries: value.entries,
+    entries: value.entries.map(normalizeEntry),
     burned: value.burned as Record<string, number>,
     settings: value.settings,
     ...(foods ? { foods } : {}),
